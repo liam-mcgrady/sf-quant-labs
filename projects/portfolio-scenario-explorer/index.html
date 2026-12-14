@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portfolio Scenario Explorer</title>
+  <style>
+    :root { color-scheme: light; --ink:#14213d; --muted:#596579; --line:#d9e0ea; --blue:#2463eb; --pale:#eef4ff; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#f5f7fb; color:var(--ink); font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+    main { max-width:1040px; margin:32px auto; padding:0 20px 40px; }
+    header { margin-bottom:22px; }
+    h1 { margin:0 0 8px; font-size:clamp(1.8rem,4vw,2.6rem); }
+    h2 { margin:0 0 14px; font-size:1.15rem; }
+    p { margin:0 0 12px; color:var(--muted); }
+    .layout { display:grid; grid-template-columns:minmax(260px,340px) 1fr; gap:18px; align-items:start; }
+    .card { background:white; border:1px solid var(--line); border-radius:14px; padding:20px; box-shadow:0 4px 18px #14213d0a; }
+    .control { margin:17px 0; }
+    .control label { display:flex; justify-content:space-between; gap:10px; font-weight:650; }
+    output { color:var(--blue); font-variant-numeric:tabular-nums; }
+    input[type=range] { width:100%; accent-color:var(--blue); }
+    .metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:14px 0 10px; }
+    .metric { padding:12px; background:var(--pale); border-radius:10px; }
+    .metric span { display:block; color:var(--muted); font-size:.82rem; }
+    .metric strong { font-size:1.25rem; font-variant-numeric:tabular-nums; }
+    svg { width:100%; min-height:300px; display:block; }
+    .note { margin-top:16px; padding:13px 15px; background:#fff7e7; border:1px solid #f1d99b; border-radius:10px; color:#604a17; font-size:.9rem; }
+    .legend { color:var(--muted); font-size:.88rem; }
+    @media (max-width:760px) { .layout { grid-template-columns:1fr; } .metrics { grid-template-columns:1fr 1fr 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Portfolio Scenario Explorer</h1>
+    <p>See how allocation, return assumptions, volatility, and correlation shape a two-asset portfolio’s risk–return trade-off.</p>
+  </header>
+  <div class="layout">
+    <section class="card" aria-labelledby="assumptions-title">
+      <h2 id="assumptions-title">Scenario assumptions</h2>
+      <div class="control"><label for="allocation">Equity allocation <output id="allocation-value"></output></label><input id="allocation" type="range" min="0" max="100" value="60"></div>
+      <div class="control"><label for="equity-return">Equity expected return <output id="equity-return-value"></output></label><input id="equity-return" type="range" min="0" max="15" step="0.5" value="8"></div>
+      <div class="control"><label for="equity-vol">Equity volatility <output id="equity-vol-value"></output></label><input id="equity-vol" type="range" min="5" max="35" step="1" value="18"></div>
+      <div class="control"><label for="bond-return">Bond expected return <output id="bond-return-value"></output></label><input id="bond-return" type="range" min="0" max="10" step="0.5" value="3"></div>
+      <div class="control"><label for="bond-vol">Bond volatility <output id="bond-vol-value"></output></label><input id="bond-vol" type="range" min="1" max="20" step="1" value="6"></div>
+      <div class="control"><label for="correlation">Asset correlation <output id="correlation-value"></output></label><input id="correlation" type="range" min="-1" max="1" step="0.05" value="0.2"></div>
+    </section>
+    <section class="card" aria-labelledby="chart-title">
+      <h2 id="chart-title">Risk and expected return</h2>
+      <p class="legend">Each point represents a different equity/bond allocation. The highlighted point uses your selected allocation.</p>
+      <div class="metrics" aria-live="polite">
+        <div class="metric"><span>Equity / bonds</span><strong id="weights"></strong></div>
+        <div class="metric"><span>Expected return</span><strong id="portfolio-return"></strong></div>
+        <div class="metric"><span>Annualized volatility</span><strong id="portfolio-vol"></strong></div>
+      </div>
+      <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Risk-return chart for allocations between illustrative equity and bond assets"></svg>
+    </section>
+  </div>
+  <p class="note"><strong>Illustrative only:</strong> all defaults are hypothetical assumptions, not market data or forecasts. This is a simplified two-asset calculation before fees, taxes, inflation, or other constraints. It is an educational companion to the repo’s portfolio optimization lab, not investment advice.</p>
+</main>
+<script>
+const ids=["allocation","equity-return","equity-vol","bond-return","bond-vol","correlation"];
+const el=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
+const pct=x=>(x*100).toFixed(1)+"%";
+function portfolio(w,muE,sE,muB,sB,rho){
+  const b=1-w;
+  const variance=w*w*sE*sE+b*b*sB*sB+2*w*b*rho*sE*sB;
+  return {ret:w*muE+b*muB,vol:Math.sqrt(Math.max(0,variance))};
+}
+function render(){
+  const w=Number(el.allocation.value)/100, muE=Number(el["equity-return"].value)/100;
+  const sE=Number(el["equity-vol"].value)/100, muB=Number(el["bond-return"].value)/100;
+  const sB=Number(el["bond-vol"].value)/100, rho=Number(el.correlation.value);
+  document.getElementById("allocation-value").textContent=Math.round(w*100)+"%";
+  document.getElementById("equity-return-value").textContent=pct(muE);
+  document.getElementById("equity-vol-value").textContent=pct(sE);
+  document.getElementById("bond-return-value").textContent=pct(muB);
+  document.getElementById("bond-vol-value").textContent=pct(sB);
+  document.getElementById("correlation-value").textContent=rho.toFixed(2);
+  const selected=portfolio(w,muE,sE,muB,sB,rho);
+  document.getElementById("weights").textContent=Math.round(w*100)+"% / "+Math.round((1-w)*100)+"%";
+  document.getElementById("portfolio-return").textContent=pct(selected.ret);
+  document.getElementById("portfolio-vol").textContent=pct(selected.vol);
+
+  const points=Array.from({length:101},(_,i)=>portfolio(i/100,muE,sE,muB,sB,rho));
+  const W=640,H=360,L=64,R=18,T=18,B=52;
+  const xmax=Math.max(...points.map(p=>p.vol))*1.15||0.1;
+  const ymin=Math.min(0,...points.map(p=>p.ret)), ymax=Math.max(...points.map(p=>p.ret))*1.15||0.1;
+  const sx=x=>L+(x/xmax)*(W-L-R);
+  const sy=y=>H-B-((y-ymin)/(ymax-ymin||1))*(H-T-B);
+  const grid=[];
+  for(let i=0;i<=4;i++){
+    const y=ymin+(ymax-ymin)*i/4, yy=sy(y);
+    grid.push('<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#e6ebf2"/>');
+    grid.push('<text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end" fill="#596579" font-size="12">'+(y*100).toFixed(0)+'%</text>');
+  }
+  const d=points.map((p,i)=>(i?"L":"M")+sx(p.vol).toFixed(2)+" "+sy(p.ret).toFixed(2)).join(" ");
+  const chosen=portfolio(w,muE,sE,muB,sB,rho);
+  document.getElementById("chart").innerHTML=
+    grid.join("")+
+    '<line x1="'+L+'" y1="'+(H-B)+'" x2="'+(W-R)+'" y2="'+(H-B)+'" stroke="#8a96a8"/>'+
+    '<line x1="'+L+'" y1="'+T+'" x2="'+L+'" y2="'+(H-B)+'" stroke="#8a96a8"/>'+
+    '<path d="'+d+'" fill="none" stroke="#2463eb" stroke-width="3"/>'+
+    '<circle cx="'+sx(chosen.vol)+'" cy="'+sy(chosen.ret)+'" r="7" fill="#f28c28" stroke="white" stroke-width="2"/>'+
+    '<text x="'+((L+W-R)/2)+'" y="'+(H-12)+'" text-anchor="middle" fill="#596579" font-size="13">Annualized volatility</text>'+
+    '<text x="16" y="'+((T+H-B)/2)+'" transform="rotate(-90 16 '+((T+H-B)/2)+')" text-anchor="middle" fill="#596579" font-size="13">Expected return</text>'+
+    '<text x="'+sx(points[0].vol)+'" y="'+(sy(points[0].ret)-10)+'" fill="#596579" font-size="12">0% equity</text>'+
+    '<text x="'+sx(points[100].vol)+'" y="'+(sy(points[100].ret)-10)+'" text-anchor="end" fill="#596579" font-size="12">100% equity</text>';
+}
+ids.forEach(id=>el[id].addEventListener("input",render));
+render();
+</script>
+</body>
+</html>
